@@ -147,7 +147,7 @@ footer { margin-top: 14px; font-size: 11px; color: var(--muted); }
 <script>
 // Fallback used when georef.json cannot be fetched (e.g. opened from file://). Keep in sync with georef.json.
 const DEFAULT_GEOREF = {
-  image: "IR_127_2_314.jpg", pixel_width: 12588, pixel_height: 8706,
+  image: "https://www.dropbox.com/scl/fi/dgg66ogugr04507ajn0zn/IR_127_2_314.jpg?rlkey=zwgj6r5ldgbi5qd1rvalwague&raw=1", pixel_width: 12588, pixel_height: 8706,
   meta: {
     title: "Coldham's Common and Romsey Town, Cambridge",
     sheet: "Ordnance Survey 25-inch, Cambridgeshire Sheet XLVII.3, Second Edition 1903, used as a Valuation Office record plan",
@@ -171,7 +171,7 @@ const store = {
 };
 
 let G, fileG, T = null, usingLocal = false;
-const LS = () => 'domesday-georef:' + G.image;
+const LS = () => 'domesday-georef:' + G.image.split('?')[0].split('/').pop();
 
 // ── Affine fit: scan pixel (x, y) → Web Mercator metres (X, Y) ─────────────
 const merc = ll => L.CRS.EPSG3857.project(L.latLng(ll));
