@@ -1,0 +1,80 @@
+{
+  "image": "IR_127_2_314.jpg",
+  "pixel_width": 12588,
+  "pixel_height": 8706,
+  "meta": {
+    "title": "Coldham's Common and Romsey Town, Cambridge",
+    "sheet": "Ordnance Survey 25-inch, Cambridgeshire Sheet XLVII.3, Second Edition 1903, used as a Valuation Office record plan",
+    "source": "The National Archives, IR 127/2/314"
+  },
+  "neatline": [
+    [
+      590,
+      376
+    ],
+    [
+      12138,
+      376
+    ],
+    [
+      12138,
+      7996
+    ],
+    [
+      590,
+      7996
+    ]
+  ],
+  "gcps": [
+    {
+      "px": [
+        2696,
+        2127
+      ],
+      "latlng": [
+        52.2071201,
+        0.147146
+      ]
+    },
+    {
+      "px": [
+        3994,
+        7444
+      ],
+      "latlng": [
+        52.1969664,
+        0.15124
+      ]
+    },
+    {
+      "px": [
+        626,
+        6505
+      ],
+      "latlng": [
+        52.1986511,
+        0.1410869
+      ]
+    },
+    {
+      "px": [
+        3629,
+        1558
+      ],
+      "latlng": [
+        52.208251,
+        0.1499462
+      ]
+    },
+    {
+      "px": [
+        4641,
+        4392
+      ],
+      "latlng": [
+        52.2028546,
+        0.1531622
+      ]
+    }
+  ]
+}

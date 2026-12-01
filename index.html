@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1910 Domesday Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root {
+  --bg: #f4f3ef; --fg: #1d1d1b; --muted: #6b6a64; --line: #d9d7d0;
+  --panel: rgba(255,255,255,.96); --accent: #3B9AB2; --accent-fg: #fff;
+  --pending: #F21A00; --gcp: #3B9AB2; --shadow: 0 2px 12px rgba(0,0,0,.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16181a; --fg: #ecebe6; --muted: #9b9a94; --line: #34373b;
+    --panel: rgba(24,26,28,.95); --accent: #78B7C5; --accent-fg: #0d1416;
+    --shadow: 0 2px 12px rgba(0,0,0,.5);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16181a; --fg: #ecebe6; --muted: #9b9a94; --line: #34373b;
+  --panel: rgba(24,26,28,.95); --accent: #78B7C5; --accent-fg: #0d1416;
+  --shadow: 0 2px 12px rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#app { position: fixed; inset: 0; display: flex; }
+#scanwrap { display: none; position: relative; flex: 1 1 50%; border-right: 2px solid var(--line); }
+body.georef #scanwrap { display: block; }
+#scanmap, #map { position: absolute; inset: 0; background: var(--bg); }
+#mapwrap { position: relative; flex: 1 1 50%; }
+.pane-label { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000;
+  background: var(--panel); color: var(--fg); padding: 3px 10px; border-radius: 4px; font-size: 12px;
+  box-shadow: var(--shadow); pointer-events: none; display: none; }
+body.georef .pane-label { display: block; }
+
+#panel { position: absolute; top: 12px; right: 12px; z-index: 1100; width: 300px;
+  max-width: calc(100vw - 32px); max-height: calc(100% - 24px); overflow: auto;
+  background: var(--panel); border-radius: 8px; box-shadow: var(--shadow); padding: 14px 16px; }
+#panel.collapsed { width: auto; padding: 0; }
+#panel.collapsed .body { display: none; }
+#toggle { display: none; }
+#panel.collapsed #toggle { display: block; }
+#toggle, #close { border: 0; background: transparent; color: var(--fg); font-size: 18px; cursor: pointer; padding: 8px 12px; }
+#close { position: absolute; top: 4px; right: 2px; padding: 4px 8px; }
+h1 { font-size: 15px; margin: 0 24px 2px 0; }
+.sub { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; font-weight: 600; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--fg); padding: 6px 4px; cursor: pointer; font: inherit; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent); color: var(--accent-fg); }
+label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.btn { display: inline-block; border: 1px solid var(--line); background: transparent; color: var(--fg);
+  border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; margin: 4px 4px 0 0; }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.note { font-size: 12px; color: var(--muted); margin: 6px 0; }
+.warn { font-size: 12px; color: var(--pending); margin: 6px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+td, th { padding: 3px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+th { color: var(--muted); font-weight: 500; }
+td.num { text-align: right; }
+td button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; }
+#georefbox { display: none; }
+body.georef #georefbox { display: block; }
+body.georef #compare-section { display: none; }
+footer { margin-top: 14px; font-size: 11px; color: var(--muted); }
+
+#swipe { position: absolute; top: 0; bottom: 0; width: 0; z-index: 900; display: none; }
+#swipe.on { display: block; }
+#swipe::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 3px; background: #fff; box-shadow: 0 0 4px rgba(0,0,0,.6); }
+#swipe .handle { position: absolute; top: 50%; left: -16px; width: 32px; height: 32px; margin-top: -16px;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.5); cursor: ew-resize;
+  display: flex; align-items: center; justify-content: center; color: #333; font-size: 14px; touch-action: none; }
+
+.gcp { width: 22px !important; height: 22px !important; margin: -11px 0 0 -11px !important; border-radius: 50%;
+  background: var(--gcp); color: #fff; border: 2px solid #fff; box-shadow: 0 0 3px rgba(0,0,0,.6);
+  font: 600 11px/18px system-ui, sans-serif; text-align: center; }
+.gcp.pending { background: var(--pending); }
+.leaflet-container { font: inherit; }
+.leaflet-container.crosshair, body.georef .leaflet-container { cursor: crosshair; }
+
+@media (max-width: 640px) {
+  #app { flex-direction: column; }
+  #scanwrap { border-right: 0; border-bottom: 2px solid var(--line); }
+  #panel { top: auto; bottom: 12px; right: 12px; left: 12px; width: auto; max-height: 55%; }
+  #panel.collapsed { left: auto; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scanwrap"><div id="scanmap"></div><div class="pane-label">Scan: click a feature</div></div>
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div class="pane-label">Today: click the same feature</div>
+    <div id="swipe"><div class="handle">⇔</div></div>
+  </div>
+</div>
+
+<div id="panel">
+  <button id="toggle" aria-label="Show controls">☰</button>
+  <div class="body">
+    <button id="close" aria-label="Hide controls">×</button>
+    <h1 id="title">1910 Valuation Office record plan</h1>
+    <p class="sub" id="sheet"></p>
+
+    <h2>Modern map</h2>
+    <div class="seg" id="basemaps">
+      <button data-base="osm" class="on">Street map</button>
+      <button data-base="sat">Satellite</button>
+      <button data-base="none">None</button>
+    </div>
+
+    <h2>1910 plan</h2>
+    <label class="row"><input type="checkbox" id="showscan" checked> Show plan</label>
+    <label class="row"><input type="checkbox" id="clip" checked> Hide sheet margins</label>
+    <div id="compare-section">
+      <div class="seg" id="compare" style="margin:8px 0">
+        <button data-mode="fade" class="on">Fade</button>
+        <button data-mode="swipe">Swipe</button>
+      </div>
+      <input type="range" id="opacity" min="0" max="100" value="80" aria-label="Plan opacity">
+    </div>
+    <div id="status"></div>
+
+    <h2>Alignment</h2>
+    <button class="btn" id="georefbtn">Align plan…</button>
+    <div id="georefbox">
+      <p class="note">Click a feature on the scan (left), then the same feature on today's map (right): a road junction, a building corner, a railway bridge. You need at least three pairs spread across the sheet; more pairs give an error estimate. Drag numbered markers to adjust.</p>
+      <div id="pending"></div>
+      <table id="gcptable"></table>
+      <p class="note" id="rms"></p>
+      <button class="btn primary" id="download">Download georef.json</button>
+      <button class="btn" id="discard">Discard my edits</button>
+      <p class="note">Your pairs are kept in this browser only. To publish the alignment, upload the downloaded <code>georef.json</code> next to this page.</p>
+    </div>
+
+    <footer id="credits"></footer>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// Fallback used when georef.json cannot be fetched (e.g. opened from file://). Keep in sync with georef.json.
+const DEFAULT_GEOREF = {
+  image: "IR_127_2_314.jpg", pixel_width: 12588, pixel_height: 8706,
+  meta: {
+    title: "Coldham's Common and Romsey Town, Cambridge",
+    sheet: "Ordnance Survey 25-inch, Cambridgeshire Sheet XLVII.3, Second Edition 1903, used as a Valuation Office record plan",
+    source: "The National Archives, IR 127/2/314"
+  },
+  neatline: [[590,376],[12138,376],[12138,7996],[590,7996]],
+  gcps: [
+    {px:[2696,2127], latlng:[52.2071201,0.147146]},
+    {px:[3994,7444], latlng:[52.1969664,0.15124]},
+    {px:[626,6505], latlng:[52.1986511,0.1410869]},
+    {px:[3629,1558], latlng:[52.208251,0.1499462]},
+    {px:[4641,4392], latlng:[52.2028546,0.1531622]}
+  ]
+};
+
+const $ = s => document.querySelector(s);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+let G, fileG, T = null, usingLocal = false;
+const LS = () => 'domesday-georef:' + G.image;
+
+// ── Affine fit: scan pixel (x, y) → Web Mercator metres (X, Y) ─────────────
+const merc = ll => L.CRS.EPSG3857.project(L.latLng(ll));
+const unmerc = p => L.CRS.EPSG3857.unproject(p);
+
+function det3(m) {
+  return m[0][0]*(m[1][1]*m[2][2]-m[1][2]*m[2][1]) - m[0][1]*(m[1][0]*m[2][2]-m[1][2]*m[2][0]) + m[0][2]*(m[1][0]*m[2][1]-m[1][1]*m[2][0]);
+}
+function solve3(A, b) {
+  const D = det3(A); if (Math.abs(D) < 1e-9) return null;
+  return [0,1,2].map(i => det3(A.map((row, r) => row.map((v, c) => c === i ? b[r] : v))) / D);
+}
+function activeGcps() {
+  const real = G.gcps.filter(g => !g.seed && g.px && g.latlng);
+  return real.length >= 3 ? real : G.gcps.filter(g => g.seed);
+}
+function fit(pts) {
+  if (pts.length < 3) return null;
+  const P = pts.map(g => ({ x: g.px[0], y: g.px[1], M: merc(g.latlng) }));
+  const n = P.length, mx = P.reduce((s,p)=>s+p.x,0)/n, my = P.reduce((s,p)=>s+p.y,0)/n;
+  const mX = P.reduce((s,p)=>s+p.M.x,0)/n, mY = P.reduce((s,p)=>s+p.M.y,0)/n;
+  const S = [[0,0,0],[0,0,0],[0,0,0]], bx = [0,0,0], by = [0,0,0];
+  for (const p of P) {
+    const v = [p.x-mx, p.y-my, 1], X = p.M.x-mX, Y = p.M.y-mY;
+    for (let i = 0; i < 3; i++) { bx[i] += v[i]*X; by[i] += v[i]*Y; for (let j = 0; j < 3; j++) S[i][j] += v[i]*v[j]; }
+  }
+  const sx = solve3(S, bx), sy = solve3(S, by);
+  if (!sx || !sy) return null;
+  const t = { a: sx[0], c: sx[1], e: sx[2], b: sy[0], d: sy[1], f: sy[2], mx, my, mX, mY };
+  t.apply = (x, y) => L.point(mX + t.a*(x-mx) + t.c*(y-my) + t.e, mY + t.b*(x-mx) + t.d*(y-my) + t.f);
+  t.toLatLng = (x, y) => unmerc(t.apply(x, y));
+  // ground residuals in metres (Mercator scale factor 1/cos(lat))
+  t.resid = P.map(p => { const q = t.apply(p.x, p.y); const k = Math.cos(unmerc(p.M).lat*Math.PI/180); return Math.hypot(q.x-p.M.x, q.y-p.M.y)*k; });
+  t.rms = Math.sqrt(t.resid.reduce((s,r)=>s+r*r,0)/n);
+  t.n = n;
+  return t;
+}
+
+// ── Overlay: the scan placed with a CSS affine matrix ─────────────────────
+const AffineOverlay = L.Layer.extend({
+  onAdd(map) {
+    const img = this._img = L.DomUtil.create('img', 'leaflet-image-layer');
+    if (map.options.zoomAnimation && L.Browser.any3d) L.DomUtil.addClass(img, 'leaflet-zoom-animated');
+    img.src = G.image; img.alt = '';
+    Object.assign(img.style, { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0',
+      width: G.pixel_width + 'px', height: G.pixel_height + 'px', maxWidth: 'none', pointerEvents: 'none' });
+    map.getPane('overlayPane').appendChild(img);
+    map.on('zoom viewreset moveend', this.update, this);
+    map.on('move', this.updateClip, this);
+    if (map.options.zoomAnimation) map.on('zoomanim', this._anim, this);
+    this.setOpacity(this._opacity ?? 0.8);
+    this.update();
+  },
+  onRemove(map) {
+    this._img.remove();
+    map.off('zoom viewreset moveend', this.update, this);
+    map.off('move', this.updateClip, this);
+    map.off('zoomanim', this._anim, this);
+  },
+  setOpacity(o) { this._opacity = o; if (this._img) this._img.style.opacity = o; },
+  _corners() { const W = G.pixel_width, H = G.pixel_height; return [T.toLatLng(0,0), T.toLatLng(W,0), T.toLatLng(0,H)]; },
+  _setMatrix(p) {
+    const W = G.pixel_width, H = G.pixel_height;
+    this._m = { a: (p[1].x-p[0].x)/W, b: (p[1].y-p[0].y)/W, c: (p[2].x-p[0].x)/H, d: (p[2].y-p[0].y)/H, e: p[0].x, f: p[0].y };
+    const m = this._m;
+    this._img.style.transform = `matrix(${m.a},${m.b},${m.c},${m.d},${m.e},${m.f})`;
+  },
+  update() {
+    if (!this._map || !this._img) return;
+    if (!T) { this._img.style.display = 'none'; return; }
+    this._img.style.display = '';
+    this._setMatrix(this._corners().map(ll => this._map.latLngToLayerPoint(ll)));
+    this.updateClip();
+  },
+  _anim(e) {
+    if (!T) return;
+    this._setMatrix(this._corners().map(ll => this._map._latLngToNewLayerPoint(ll, e.zoom, e.center)));
+  },
+  updateClip() {
+    if (!this._img || !this._m) return;
+    const W = G.pixel_width, H = G.pixel_height;
+    let poly = ui.clip && G.neatline ? G.neatline.map(p => p.slice()) : [[0,0],[W,0],[W,H],[0,H]];
+    if (ui.compare === 'swipe' && !document.body.classList.contains('georef')) {
+      const Lx = this._map.containerPointToLayerPoint([swipeX(), 0]).x, m = this._m;
+      poly = clipHalfPlane(poly, (x, y) => Lx - (m.a*x + m.c*y + m.e)); // keep the part left of the divider
+    }
+    this._img.style.clipPath = poly.length >= 3 ? 'polygon(' + poly.map(p => `${p[0]}px ${p[1]}px`).join(',') + ')' : 'polygon(0 0,0 0,0 0)';
+  }
+});
+function clipHalfPlane(poly, f) { // Sutherland–Hodgman against f >= 0
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const A = poly[i], B = poly[(i+1) % poly.length], fa = f(...A), fb = f(...B);
+    if (fa >= 0) out.push(A);
+    if ((fa >= 0) !== (fb >= 0)) { const t = fa/(fa-fb); out.push([A[0]+t*(B[0]-A[0]), A[1]+t*(B[1]-A[1])]); }
+  }
+  return out;
+}
+
+// ── Map and controls ──────────────────────────────────────────────────────
+const ui = { clip: true, compare: 'fade', swipe: 0.5, base: 'osm' };
+try { Object.assign(ui, JSON.parse(store.get('domesday-ui') || '{}')); } catch (e) {}
+const saveUi = () => store.set('domesday-ui', JSON.stringify(ui));
+
+const map = L.map('map', { zoomSnap: 0.25, maxZoom: 21 }).setView([52.204, 0.157], 15);
+const bases = {
+  osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 21, maxNativeZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }),
+  sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 19,
+    attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community' }),
+  none: null
+};
+function setBase(k) {
+  Object.values(bases).forEach(l => l && map.removeLayer(l));
+  if (bases[k]) bases[k].addTo(map);
+  ui.base = k; saveUi();
+  document.querySelectorAll('#basemaps button').forEach(b => b.classList.toggle('on', b.dataset.base === k));
+}
+const overlay = new AffineOverlay();
+
+const swipeEl = $('#swipe');
+const swipeX = () => ui.swipe * map.getSize().x;
+function placeSwipe() { swipeEl.style.left = swipeX() + 'px'; overlay.updateClip(); }
+L.DomEvent.disableClickPropagation(swipeEl);
+swipeEl.querySelector('.handle').addEventListener('pointerdown', e => {
+  e.preventDefault(); const h = e.target; h.setPointerCapture(e.pointerId);
+  const rect = $('#map').getBoundingClientRect();
+  const mv = ev => { ui.swipe = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width)); placeSwipe(); };
+  const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); saveUi(); };
+  h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+});
+map.on('resize', placeSwipe);
+
+function setCompare(mode) {
+  ui.compare = mode; saveUi();
+  document.querySelectorAll('#compare button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  swipeEl.classList.toggle('on', mode === 'swipe');
+  $('#opacity').style.display = mode === 'swipe' ? 'none' : '';
+  overlay.setOpacity(mode === 'swipe' ? 1 : $('#opacity').value / 100);
+  placeSwipe();
+}
+
+$('#basemaps').addEventListener('click', e => e.target.dataset.base && setBase(e.target.dataset.base));
+$('#compare').addEventListener('click', e => e.target.dataset.mode && setCompare(e.target.dataset.mode));
+$('#opacity').addEventListener('input', e => overlay.setOpacity(e.target.value / 100));
+$('#showscan').addEventListener('change', e => e.target.checked ? overlay.addTo(map) : map.removeLayer(overlay));
+$('#clip').addEventListener('change', e => { ui.clip = e.target.checked; saveUi(); overlay.updateClip(); });
+$('#close').addEventListener('click', () => $('#panel').classList.add('collapsed'));
+$('#toggle').addEventListener('click', () => $('#panel').classList.remove('collapsed'));
+if (window.innerWidth < 640) $('#panel').classList.add('collapsed');
+
+// ── Alignment mode ────────────────────────────────────────────────────────
+let scanMap = null, pending = null; const scanMarkers = [], mapMarkers = [];
+const pxToSimple = p => L.latLng(-p[1], p[0]);
+const simpleToPx = ll => [Math.round(ll.lng), Math.round(-ll.lat)];
+const icon = (n, pend) => L.divIcon({ className: 'gcp' + (pend ? ' pending' : ''), html: String(n) });
+
+function ensureScanMap() {
+  if (scanMap) return;
+  scanMap = L.map('scanmap', { crs: L.CRS.Simple, minZoom: -7, maxZoom: 2, zoomSnap: 0.25, attributionControl: false });
+  const b = [[-G.pixel_height, 0], [0, G.pixel_width]];
+  L.imageOverlay(G.image, b).addTo(scanMap);
+  scanMap.fitBounds(b);
+  scanMap.on('click', e => addHalf('px', simpleToPx(e.latlng)));
+}
+function realGcps() { return G.gcps.filter(g => !g.seed); }
+
+function addHalf(kind, val) {
+  if (!pending) pending = {};
+  pending[kind] = val;
+  if (pending.px && pending.latlng) {
+    G.gcps.push({ px: pending.px, latlng: pending.latlng });
+    pending = null; changed();
+  } else {
+    if (kind === 'px' && T) { const ll = T.toLatLng(...val); if (!map.getBounds().contains(ll)) map.panTo(ll); }
+    drawMarkers();
+  }
+}
+map.on('click', e => { if (document.body.classList.contains('georef')) addHalf('latlng', [+e.latlng.lat.toFixed(7), +e.latlng.lng.toFixed(7)]); });
+
+function drawMarkers() {
+  [...scanMarkers, ...mapMarkers].forEach(m => m.remove()); scanMarkers.length = mapMarkers.length = 0;
+  if (!document.body.classList.contains('georef')) return;
+  const real = realGcps();
+  real.forEach((g, i) => {
+    const s = L.marker(pxToSimple(g.px), { icon: icon(i+1), draggable: true }).addTo(scanMap);
+    s.on('dragend', () => { g.px = simpleToPx(s.getLatLng()); changed(); });
+    const m = L.marker(g.latlng, { icon: icon(i+1), draggable: true }).addTo(map);
+    m.on('dragend', () => { const ll = m.getLatLng(); g.latlng = [+ll.lat.toFixed(7), +ll.lng.toFixed(7)]; changed(); });
+    scanMarkers.push(s); mapMarkers.push(m);
+  });
+  if (pending?.px) scanMarkers.push(L.marker(pxToSimple(pending.px), { icon: icon(real.length+1, true) }).addTo(scanMap));
+  if (pending?.latlng) mapMarkers.push(L.marker(pending.latlng, { icon: icon(real.length+1, true) }).addTo(map));
+  $('#pending').innerHTML = pending ? `<p class="warn">Pair ${real.length+1}: now click the ${pending.px ? 'modern map' : 'scan'}.</p>` : '';
+}
+
+function renderTable() {
+  const real = realGcps(), fitReal = real.length >= 3 ? T : null;
+  $('#gcptable').innerHTML = real.length ? '<tr><th>#</th><th>Scan px</th><th class="num">Error (m)</th><th></th></tr>' +
+    real.map((g, i) => `<tr><td>${i+1}</td><td>${g.px[0]}, ${g.px[1]}</td><td class="num">${fitReal && real.length > 3 ? fitReal.resid[i].toFixed(1) : '–'}</td><td><button data-del="${i}" aria-label="Delete pair">×</button></td></tr>`).join('') : '';
+  $('#rms').textContent = real.length < 3 ? `${real.length} of 3 pairs needed. Until then the plan sits at a rough estimated position.`
+    : real.length === 3 ? 'Three pairs fit exactly; add a fourth to see the error.'
+    : `Root mean square error: ${T.rms.toFixed(1)} m over ${real.length} pairs.`;
+}
+$('#gcptable').addEventListener('click', e => {
+  const i = e.target.dataset.del; if (i === undefined) return;
+  const real = realGcps(); G.gcps = G.gcps.filter(g => g !== real[+i]); changed();
+});
+
+function changed() {
+  store.set(LS(), JSON.stringify({ base: JSON.stringify(fileG.gcps), g: G })); usingLocal = true;
+  refit(); drawMarkers(); renderTable();
+}
+function refit() {
+  T = fit(activeGcps());
+  overlay.update();
+  const real = realGcps().length;
+  $('#status').innerHTML = real < 3 ? '<p class="warn">Position is a rough estimate. Use “Align plan” to fix it.</p>'
+    : usingLocal && !document.body.classList.contains('georef') ? '<p class="note">Showing your local alignment.</p>' : '';
+}
+
+$('#georefbtn').addEventListener('click', () => {
+  const on = document.body.classList.toggle('georef');
+  $('#georefbtn').textContent = on ? 'Done aligning' : 'Align plan…';
+  if (on) { ensureScanMap(); overlay.setOpacity(0.6); }
+  else { pending = null; setCompare(ui.compare); }
+  setTimeout(() => { map.invalidateSize(); scanMap && scanMap.invalidateSize(); placeSwipe(); overlay.update(); }, 0);
+  drawMarkers(); renderTable(); refit();
+});
+$('#download').addEventListener('click', () => {
+  const out = JSON.parse(JSON.stringify(G));
+  if (realGcps().length >= 3) out.gcps = out.gcps.filter(g => !g.seed);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+  a.download = 'georef.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$('#discard').addEventListener('click', () => {
+  if (!confirm('Discard the alignment pairs stored in this browser?')) return;
+  store.del(LS()); G = JSON.parse(JSON.stringify(fileG)); usingLocal = false; pending = null;
+  refit(); drawMarkers(); renderTable();
+});
+
+// ── Start ─────────────────────────────────────────────────────────────────
+(async function init() {
+  fileG = DEFAULT_GEOREF;
+  try { const r = await fetch('georef.json', { cache: 'no-cache' }); if (r.ok) fileG = await r.json(); } catch (e) {}
+  G = JSON.parse(JSON.stringify(fileG));
+  // Local edits apply only while georef.json is unchanged since they were made; a newer published file wins.
+  try { const s = JSON.parse(store.get(LS()) || 'null');
+    if (s && s.g && s.base === JSON.stringify(fileG.gcps)) { G = s.g; usingLocal = true; } else if (s) store.del(LS());
+  } catch (e) {}
+  const m = G.meta || {};
+  if (m.title) $('#title').textContent = m.title;
+  $('#sheet').textContent = m.sheet || '';
+  $('#credits').innerHTML = 'Plan: ' + (m.source || '') + '. Modern maps &copy; OpenStreetMap contributors; imagery &copy; Esri.';
+  $('#clip').checked = ui.clip;
+  setBase(ui.base in bases ? ui.base : 'osm');
+  refit();
+  overlay.addTo(map);
+  setCompare(ui.compare);
+  if (T) { const W = G.pixel_width, H = G.pixel_height, n = G.neatline || [[0,0],[W,H]];
+    map.fitBounds(L.latLngBounds(n.map(p => T.toLatLng(...p))), { padding: [20, 20] }); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# Scan images are hosted elsewhere (see README).
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+tiles/
