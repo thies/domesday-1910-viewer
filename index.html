@@ -81,6 +81,11 @@ footer { margin-top: 14px; font-size: 11px; color: var(--muted); }
   font: 600 11px/18px system-ui, sans-serif; text-align: center; }
 .gcp.pending { background: var(--pending); }
 .leaflet-container { font: inherit; }
+.her-label { background: rgba(255,255,255,.85); border: 0; box-shadow: none; padding: 0 3px; border-radius: 3px;
+  font: 600 12px/1.3 system-ui, sans-serif; color: #1d1d1b; }
+.her-label::before { display: none; }
+.leaflet-popup-content { font-size: 13px; line-height: 1.45; }
+.leaflet-popup-content b { font-size: 14px; }
 .leaflet-container.crosshair, body.georef .leaflet-container { cursor: crosshair; }
 
 @media (max-width: 640px) {
@@ -118,6 +123,7 @@ footer { margin-top: 14px; font-size: 11px; color: var(--muted); }
     <h2>1910 plan</h2>
     <label class="row"><input type="checkbox" id="showscan" checked> Show plan</label>
     <label class="row"><input type="checkbox" id="clip" checked> Hide sheet margins</label>
+    <label class="row" id="her-row" style="display:none"><input type="checkbox" id="showher" checked> Hereditaments and their numbers</label>
     <div id="compare-section">
       <div class="seg" id="compare" style="margin:8px 0">
         <button data-mode="fade" class="on">Fade</button>
@@ -414,6 +420,41 @@ $('#discard').addEventListener('click', () => {
   refit(); drawMarkers(); renderTable();
 });
 
+// ── Hereditaments: polygons traced from the coloured outlines, ids from the handwritten numbers ──
+const HER_COLOURS = { pink: '#d1495b', yellow: '#c99700', green: '#2e8b57', purple: '#7b5ea7', none: '#555' };
+let herLayer = null, herLabels = null;
+async function loadHereditaments() {
+  let gj;
+  try { const r = await fetch('hereditaments.geojson', { cache: 'no-cache' }); if (!r.ok) return; gj = await r.json(); }
+  catch (e) { return; }  // e.g. opened from disk
+  map.createPane('her'); map.getPane('her').style.zIndex = 450;
+  const fmt = p => {
+    const a = p.area_m2 ? `<br>${(p.area_m2 / 1e4).toFixed(2)} ha (${(p.area_m2 / 4046.86).toFixed(2)} acres), traced` : '';
+    return `<b>Hereditament ${p.id}</b>${p.part > 1 ? ` (part ${p.part})` : ''}${a}<br><span style="color:#6b6a64">${p.method}${p.note ? '. ' + p.note : ''}</span>`;
+  };
+  herLayer = L.geoJSON(gj, {
+    pane: 'her',
+    style: f => ({ color: HER_COLOURS[f.properties.colour] || '#555', weight: 2, fillOpacity: 0.06,
+                   dashArray: /straight line/.test(f.properties.method) ? '6 4' : null }),
+    pointToLayer: (f, ll) => L.circleMarker(ll, { pane: 'her', radius: 6, color: '#555', weight: 2, fillOpacity: 0.3 }),
+    onEachFeature: (f, l) => l.bindPopup(fmt(f.properties))
+  });
+  herLabels = L.layerGroup(gj.features.map(f => {
+    const [lng, lat] = f.properties.label;
+    return L.tooltip({ permanent: true, direction: 'center', className: 'her-label', pane: 'her' })
+      .setLatLng([lat, lng]).setContent(String(f.properties.id));
+  }));
+  const show = () => {
+    const on = $('#showher').checked;
+    on ? herLayer.addTo(map) : map.removeLayer(herLayer);
+    on && map.getZoom() >= 15 ? herLabels.addTo(map) : map.removeLayer(herLabels);
+  };
+  $('#her-row').style.display = '';
+  $('#showher').addEventListener('change', show);
+  map.on('zoomend', show);
+  show();
+}
+
 // ── Start ─────────────────────────────────────────────────────────────────
 (async function init() {
   fileG = DEFAULT_GEOREF;
@@ -431,6 +472,7 @@ $('#discard').addEventListener('click', () => {
   setBase(ui.base in bases ? ui.base : 'osm');
   refit();
   overlay.addTo(map);
+  loadHereditaments();
   setCompare(ui.compare);
   if (T) { const W = G.pixel_width, H = G.pixel_height, n = G.neatline || [[0,0],[W,H]];
     map.fitBounds(L.latLngBounds(n.map(p => T.toLatLng(...p))), { padding: [20, 20] }); }
