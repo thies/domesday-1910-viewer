@@ -76,5 +76,133 @@
         0.1531622
       ]
     }
+  ],
+  "sheets": [
+    {
+      "ref": "IR 127/2/529",
+      "sheet": "Cambridgeshire XLVII.2 NW, 1:1250",
+      "image": "https://www.dropbox.com/scl/fi/ljemd9bq02rc3vxsjy9w2/IR_127_2_529.jpg?rlkey=cbhf7ne3q1uict57avn5azq2i&raw=1",
+      "pixel_width": 3800,
+      "pixel_height": 2507,
+      "corners": {
+        "nw": [
+          52.2099835,
+          0.1058723
+        ],
+        "ne": [
+          52.2101949,
+          0.1233059
+        ],
+        "sw": [
+          52.2026741,
+          0.1060107
+        ]
+      }
+    },
+    {
+      "ref": "IR 127/2/530",
+      "sheet": "Cambridgeshire XLVII.2 NE, 1:1250",
+      "image": "https://www.dropbox.com/scl/fi/qfaq1mjvyyog593347ryg/IR_127_2_530.jpg?rlkey=u6e2z6qsir1u0i7evi3xma51b&raw=1",
+      "pixel_width": 3800,
+      "pixel_height": 2507,
+      "corners": {
+        "nw": [
+          52.2101949,
+          0.1233059
+        ],
+        "ne": [
+          52.2104063,
+          0.1407395
+        ],
+        "sw": [
+          52.2028855,
+          0.1234443
+        ]
+      }
+    },
+    {
+      "ref": "IR 127/2/531",
+      "sheet": "Cambridgeshire XLVII.2 SW, 1:1250",
+      "image": "https://www.dropbox.com/scl/fi/h5gzq6na65pbr170mcyew/IR_127_2_531.jpg?rlkey=gubxwjghu4rkv4l9rvt20x8sq&raw=1",
+      "pixel_width": 3800,
+      "pixel_height": 2507,
+      "corners": {
+        "nw": [
+          52.2026741,
+          0.1060107
+        ],
+        "ne": [
+          52.2028855,
+          0.1234443
+        ],
+        "sw": [
+          52.1953635,
+          0.106149
+        ]
+      }
+    },
+    {
+      "ref": "IR 127/2/532",
+      "sheet": "Cambridgeshire XLVII.2 SE, 1:1250",
+      "image": "https://www.dropbox.com/scl/fi/bo0cxeg63u1b2lqeyg2bf/IR_127_2_532.jpg?rlkey=uncj7o4f1ib8mj3rur71mwixe&raw=1",
+      "pixel_width": 3800,
+      "pixel_height": 2507,
+      "corners": {
+        "nw": [
+          52.2028855,
+          0.1234443
+        ],
+        "ne": [
+          52.2030969,
+          0.1408779
+        ],
+        "sw": [
+          52.1955749,
+          0.1235826
+        ]
+      }
+    },
+    {
+      "ref": "IR 127/2/533",
+      "sheet": "Cambridgeshire XLVII.3 NW, 1:1250",
+      "image": "https://www.dropbox.com/scl/fi/6rqzdpnm6np1mdaoabcc3/IR_127_2_533.jpg?rlkey=kcojwg7m35lwpd14ndno9e5l2&raw=1",
+      "pixel_width": 3800,
+      "pixel_height": 2507,
+      "corners": {
+        "nw": [
+          52.2104063,
+          0.1407395
+        ],
+        "ne": [
+          52.2106176,
+          0.1581731
+        ],
+        "sw": [
+          52.2030969,
+          0.1408779
+        ]
+      }
+    },
+    {
+      "ref": "IR 127/2/534",
+      "sheet": "Cambridgeshire XLVII.3 SW, 1:1250",
+      "image": "https://www.dropbox.com/scl/fi/3s65g49jgrwgptdrhbj8f/IR_127_2_534.jpg?rlkey=j82c75hnlnm84l3dexd7d0t93&raw=1",
+      "pixel_width": 3800,
+      "pixel_height": 2507,
+      "corners": {
+        "nw": [
+          52.2030969,
+          0.1408779
+        ],
+        "ne": [
+          52.2033083,
+          0.1583115
+        ],
+        "sw": [
+          52.1957863,
+          0.1410162
+        ]
+      }
+    }
   ]
 }

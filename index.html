@@ -124,6 +124,7 @@ footer { margin-top: 14px; font-size: 11px; color: var(--muted); }
     <h2>1910 plan</h2>
     <label class="row"><input type="checkbox" id="showscan" checked> Show plan</label>
     <label class="row"><input type="checkbox" id="clip" checked> Hide sheet margins</label>
+    <label class="row" id="sheets-row" style="display:none"><input type="checkbox" id="showsheets" checked> <span id="nsheets">1:1250 sheets</span></label>
     <label class="row" id="her-row" style="display:none"><input type="checkbox" id="showher" checked> Hereditaments and their numbers</label>
     <div id="compare-section">
       <div class="seg" id="compare" style="margin:8px 0">
@@ -167,6 +168,14 @@ const DEFAULT_GEOREF = {
     {px:[626,6505], latlng:[52.1986511,0.1410869]},
     {px:[3629,1558], latlng:[52.208251,0.1499462]},
     {px:[4641,4392], latlng:[52.2028546,0.1531622]}
+  ],
+  sheets: [
+    {ref: "IR 127/2/529", sheet: "Cambridgeshire XLVII.2 NW, 1:1250", image: "https://www.dropbox.com/scl/fi/ljemd9bq02rc3vxsjy9w2/IR_127_2_529.jpg?rlkey=cbhf7ne3q1uict57avn5azq2i&raw=1", pixel_width: 3800, pixel_height: 2507, corners: {nw: [52.2099835, 0.1058723], ne: [52.2101949, 0.1233059], sw: [52.2026741, 0.1060107]}},
+    {ref: "IR 127/2/530", sheet: "Cambridgeshire XLVII.2 NE, 1:1250", image: "https://www.dropbox.com/scl/fi/qfaq1mjvyyog593347ryg/IR_127_2_530.jpg?rlkey=u6e2z6qsir1u0i7evi3xma51b&raw=1", pixel_width: 3800, pixel_height: 2507, corners: {nw: [52.2101949, 0.1233059], ne: [52.2104063, 0.1407395], sw: [52.2028855, 0.1234443]}},
+    {ref: "IR 127/2/531", sheet: "Cambridgeshire XLVII.2 SW, 1:1250", image: "https://www.dropbox.com/scl/fi/h5gzq6na65pbr170mcyew/IR_127_2_531.jpg?rlkey=gubxwjghu4rkv4l9rvt20x8sq&raw=1", pixel_width: 3800, pixel_height: 2507, corners: {nw: [52.2026741, 0.1060107], ne: [52.2028855, 0.1234443], sw: [52.1953635, 0.106149]}},
+    {ref: "IR 127/2/532", sheet: "Cambridgeshire XLVII.2 SE, 1:1250", image: "https://www.dropbox.com/scl/fi/bo0cxeg63u1b2lqeyg2bf/IR_127_2_532.jpg?rlkey=uncj7o4f1ib8mj3rur71mwixe&raw=1", pixel_width: 3800, pixel_height: 2507, corners: {nw: [52.2028855, 0.1234443], ne: [52.2030969, 0.1408779], sw: [52.1955749, 0.1235826]}},
+    {ref: "IR 127/2/533", sheet: "Cambridgeshire XLVII.3 NW, 1:1250", image: "https://www.dropbox.com/scl/fi/6rqzdpnm6np1mdaoabcc3/IR_127_2_533.jpg?rlkey=kcojwg7m35lwpd14ndno9e5l2&raw=1", pixel_width: 3800, pixel_height: 2507, corners: {nw: [52.2104063, 0.1407395], ne: [52.2106176, 0.1581731], sw: [52.2030969, 0.1408779]}},
+    {ref: "IR 127/2/534", sheet: "Cambridgeshire XLVII.3 SW, 1:1250", image: "https://www.dropbox.com/scl/fi/3s65g49jgrwgptdrhbj8f/IR_127_2_534.jpg?rlkey=j82c75hnlnm84l3dexd7d0t93&raw=1", pixel_width: 3800, pixel_height: 2507, corners: {nw: [52.2030969, 0.1408779], ne: [52.2033083, 0.1583115], sw: [52.1957863, 0.1410162]}}
   ]
 };
 
@@ -218,13 +227,17 @@ function fit(pts) {
 }
 
 // ── Overlay: the scan placed with a CSS affine matrix ─────────────────────
+// src() gives { image, W, H, T, clip }: the image, its full pixel size, its pixel → lat/lng fit, and the
+// polygon (image pixels) to show, or null for the whole image.
 const AffineOverlay = L.Layer.extend({
+  initialize(src) { this._src = src; },
   onAdd(map) {
     const img = this._img = L.DomUtil.create('img', 'leaflet-image-layer');
     if (map.options.zoomAnimation && L.Browser.any3d) L.DomUtil.addClass(img, 'leaflet-zoom-animated');
-    img.src = G.image; img.alt = '';
+    const s = this._src();
+    img.src = s.image; img.alt = '';
     Object.assign(img.style, { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0',
-      width: G.pixel_width + 'px', height: G.pixel_height + 'px', maxWidth: 'none', pointerEvents: 'none' });
+      width: s.W + 'px', height: s.H + 'px', maxWidth: 'none', pointerEvents: 'none' });
     map.getPane('overlayPane').appendChild(img);
     map.on('zoom viewreset moveend', this.update, this);
     map.on('move', this.updateClip, this);
@@ -239,28 +252,28 @@ const AffineOverlay = L.Layer.extend({
     map.off('zoomanim', this._anim, this);
   },
   setOpacity(o) { this._opacity = o; if (this._img) this._img.style.opacity = o; },
-  _corners() { const W = G.pixel_width, H = G.pixel_height; return [T.toLatLng(0,0), T.toLatLng(W,0), T.toLatLng(0,H)]; },
+  _corners() { const { W, H, T } = this._src(); return [T.toLatLng(0,0), T.toLatLng(W,0), T.toLatLng(0,H)]; },
   _setMatrix(p) {
-    const W = G.pixel_width, H = G.pixel_height;
+    const { W, H } = this._src();
     this._m = { a: (p[1].x-p[0].x)/W, b: (p[1].y-p[0].y)/W, c: (p[2].x-p[0].x)/H, d: (p[2].y-p[0].y)/H, e: p[0].x, f: p[0].y };
     const m = this._m;
     this._img.style.transform = `matrix(${m.a},${m.b},${m.c},${m.d},${m.e},${m.f})`;
   },
   update() {
     if (!this._map || !this._img) return;
-    if (!T) { this._img.style.display = 'none'; return; }
+    if (!this._src().T) { this._img.style.display = 'none'; return; }
     this._img.style.display = '';
     this._setMatrix(this._corners().map(ll => this._map.latLngToLayerPoint(ll)));
     this.updateClip();
   },
   _anim(e) {
-    if (!T) return;
+    if (!this._src().T) return;
     this._setMatrix(this._corners().map(ll => this._map._latLngToNewLayerPoint(ll, e.zoom, e.center)));
   },
   updateClip() {
     if (!this._img || !this._m) return;
-    const W = G.pixel_width, H = G.pixel_height;
-    let poly = ui.clip && G.neatline ? G.neatline.map(p => p.slice()) : [[0,0],[W,0],[W,H],[0,H]];
+    const { W, H, clip } = this._src();
+    let poly = clip ? clip.map(p => p.slice()) : [[0,0],[W,0],[W,H],[0,H]];
     if (ui.compare === 'swipe' && !document.body.classList.contains('georef')) {
       const Lx = this._map.containerPointToLayerPoint([swipeX(), 0]).x, m = this._m;
       poly = clipHalfPlane(poly, (x, y) => Lx - (m.a*x + m.c*y + m.e)); // keep the part left of the divider
@@ -297,11 +310,23 @@ function setBase(k) {
   ui.base = k; saveUi();
   document.querySelectorAll('#basemaps button').forEach(b => b.classList.toggle('on', b.dataset.base === k));
 }
-const overlay = new AffineOverlay();
+const overlay = new AffineOverlay(() => ({ image: G.image, W: G.pixel_width, H: G.pixel_height, T,
+  clip: ui.clip && G.neatline ? G.neatline : null }));
+// 1:1250 quarter sheets: photographs rectified to the neat-line; placed by three corners
+let sheetOverlays = [];
+const allOverlays = () => [overlay, ...sheetOverlays];
+function makeSheets() {
+  sheetOverlays = (G.sheets || []).map(sh => {
+    const W = sh.pixel_width, H = sh.pixel_height, c = sh.corners;
+    const Ts = fit([{ px: [0, 0], latlng: c.nw }, { px: [W, 0], latlng: c.ne }, { px: [0, H], latlng: c.sw }]);
+    const o = new AffineOverlay(() => ({ image: sh.image, W, H, T: Ts, clip: null }));
+    o.sheet = sh; return o;
+  });
+}
 
 const swipeEl = $('#swipe');
 const swipeX = () => ui.swipe * map.getSize().x;
-function placeSwipe() { swipeEl.style.left = swipeX() + 'px'; overlay.updateClip(); }
+function placeSwipe() { swipeEl.style.left = swipeX() + 'px'; allOverlays().forEach(o => o.updateClip()); }
 L.DomEvent.disableClickPropagation(swipeEl);
 swipeEl.querySelector('.handle').addEventListener('pointerdown', e => {
   e.preventDefault(); const h = e.target; h.setPointerCapture(e.pointerId);
@@ -317,13 +342,14 @@ function setCompare(mode) {
   document.querySelectorAll('#compare button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
   swipeEl.classList.toggle('on', mode === 'swipe');
   $('#opacity').style.display = mode === 'swipe' ? 'none' : '';
-  overlay.setOpacity(mode === 'swipe' ? 1 : $('#opacity').value / 100);
+  allOverlays().forEach(o => o.setOpacity(mode === 'swipe' ? 1 : $('#opacity').value / 100));
   placeSwipe();
 }
 
 $('#basemaps').addEventListener('click', e => e.target.dataset.base && setBase(e.target.dataset.base));
 $('#compare').addEventListener('click', e => e.target.dataset.mode && setCompare(e.target.dataset.mode));
-$('#opacity').addEventListener('input', e => overlay.setOpacity(e.target.value / 100));
+$('#opacity').addEventListener('input', e => allOverlays().forEach(o => o.setOpacity(e.target.value / 100)));
+$('#showsheets').addEventListener('change', e => sheetOverlays.forEach(o => e.target.checked ? o.addTo(map) : map.removeLayer(o)));
 $('#showscan').addEventListener('change', e => e.target.checked ? overlay.addTo(map) : map.removeLayer(overlay));
 $('#clip').addEventListener('change', e => { ui.clip = e.target.checked; saveUi(); overlay.updateClip(); });
 $('#close').addEventListener('click', () => $('#panel').classList.add('collapsed'));
@@ -477,6 +503,12 @@ async function loadHereditaments() {
   setBase(ui.base in bases ? ui.base : 'osm');
   refit();
   overlay.addTo(map);
+  makeSheets();
+  if (sheetOverlays.length) {
+    $('#sheets-row').style.display = '';
+    $('#nsheets').textContent = `1:1250 sheets (IR 127/2/${G.sheets.map(s => s.ref.replace('IR 127/2/', '')).join(', ')})`;
+    sheetOverlays.forEach(o => o.addTo(map));
+  }
   loadHereditaments();
   setCompare(ui.compare);
   if (T) { const W = G.pixel_width, H = G.pixel_height, n = G.neatline || [[0,0],[W,H]];
